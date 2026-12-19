@@ -539,6 +539,31 @@ function dam(a,b){const m=a.length,n=b.length,d=[];for(let i=0;i<=m;i++)d[i]=[i]
   for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
     if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}
   return d[m][n]}
+const ACCW={cp:'Cashapp',cashapp:'Cashapp',paypal:'PayPal',chime:'Chime',venmo:'Venmo',zelle:'Zelle',etransfer:'E-transfer',interac:'E-transfer',applepay:'Apple Pay',wise:'Wise',payoneer:'Payoneer',skrill:'Skrill',neteller:'Neteller',revolut:'Revolut',bkash:'bKash',nagad:'Nagad',rocket:'Rocket',upay:'Upay',binance:'Binance',coinbase:'Coinbase',paxful:'Paxful',kraken:'Kraken',btc:'BTC',bitcoin:'Bitcoin',usdt:'USDT',usdc:'USDC',ach:'ACH',wire:'Wire'};
+const GCARDS=[['Apple',/apple(?![\s-]*pay)/],['iTunes',/itunes/],['Amazon',/amazon/],['Binance',/binance/],['Razer Gold',/razer(?:[\s-]*gold)?/],['Google Play',/google[\s-]*play|play[\s-]*store/],['Steam',/steam/],['Walmart',/walmart/],['Target',/target/],['eBay',/ebay/],['Xbox',/xbox/],['PlayStation',/play[\s-]*station|psn/],['Nintendo',/nintendo/],['Netflix',/netflix/],['Spotify',/spotify/],['Visa',/visa/],['Vanilla',/vanilla/],['Roblox',/roblox/],['Uber',/uber/],['Best Buy',/best[\s-]*buy/],['Home Depot',/home[\s-]*depot/],['Sephora',/sephora/],['Nike',/nike/],['Starbucks',/starbucks/]];
+/* Gift card নোটপ্যাডে নামের পাশের চেনা কার্ডের নাম ধরে এবং নামের অংশ থেকে সরায়। না চিনলে কিছু ধরে না */
+function scanCards(str){
+  const labels=[];
+  for(const [lb,rx] of GCARDS){
+    str=str.replace(new RegExp('(^|[^a-z])(?:'+rx.source+')(?![a-z])','gi'),(m,pre)=>{if(!labels.includes(lb))labels.push(lb);return pre+' '});
+  }
+  return {labels,rest:str};
+}
+function accOf(s){
+  const k=fold(s.toLowerCase()).replace(/\./g,'').replace(/apple[\s-]*pay/g,' applepay ').replace(/(^|[^a-z])e[\s-]*transfer/g,'$1 etransfer ').replace(/cash[\s-]*app/g,' cashapp ').replace(/pay[\s-]*pal/g,' paypal ');
+  const out=[];
+  for(const t of k.split(/[^a-z]+/).filter(Boolean)){
+    let a=ACCW[t];
+    if(!a)for(const w in ACCW){if(w.length>=4&&t.length-w.length>=4&&(t.startsWith(w)||t.endsWith(w))){a=ACCW[w];break}}
+    if(a&&!out.includes(a))out.push(a);
+  }
+  return out;
+}
+function lblOf(g,s,hasX,lab){
+  if(g==='gift'){if(!hasX)return 'Razer Gold';const c=scanCards(s).labels;return c.length?c.join(', '):'Gift card'}
+  const o=accOf(s).filter(a=>a!==lab);
+  return o.length?o.join(', '):lab;
+}
 function parse(text,g,bad,st){
   const rows=[],seen={};
   const lab={cash:'Cashapp',sup:'All support',gift:'Gift card',pp:'PayPal'}[g];
@@ -562,17 +587,19 @@ function parse(text,g,bad,st){
       if(all.length>1)fl('w',raw,'একাধিক সংখ্যা, শেষটা ধরা হয়েছে');
       items=[{a:+k[0],r:g==='gift'?(parseFloat($('rate').value)||0):null}];
     }
-    const namePart=s.slice(0,i);
+    const namePart=g==='gift'?scanCards(s.slice(0,i)).rest:s.slice(0,i);
     if(/\d/.test(namePart))fl('w',raw,'নামের মধ্যে সংখ্যা আছে');
     const name=namePart.replace(/[^\p{L}\p{M}\p{N}\s.]/gu,' ').replace(/\s+/g,' ').trim().split(' ').map(unglue).filter(Boolean).join(' ')||'নামহীন';
     if(name==='নামহীন')fl('w',raw,'নাম পাওয়া যায়নি');
+    const lbl=lblOf(g,s,ms.length>0,lab);
+    if(g==='gift'&&!ms.length&&scanCards(s).labels.some(x=>x!=='Razer Gold'))fl('w',raw,'কার্ডের নাম আছে কিন্তু রেট নেই, রেট ঘরের রেট দিয়ে Razer Gold ধরা হয়েছে');
     items.forEach(it=>{
       if(it.r===null||!(it.r>0)){bad.push(`${lab}: ${raw.trim()}`);st.drop++;return}
       if(!(it.a>0)||it.r<10||it.r>500)fl('w',raw,`অস্বাভাবিক সংখ্যা (${f(it.a)}×${f(it.r)})`);
       const dk=`${name.toLowerCase()}|${it.a}|${it.r}`;
       if(seen[dk])fl('w',raw,'একই লাইন আবার আছে (ডাবল পেস্ট কিনা দেখুন), যোগ হয়েছে');
       seen[dk]=1;
-      rows.push({name,a:it.a,r:it.r,g});st.n++;st.sum+=it.a*it.r;
+      rows.push({name,a:it.a,r:it.r,g,l:lbl});st.n++;st.sum+=it.a*it.r;
     });
   });
   return rows;
@@ -637,7 +664,9 @@ function run(){
   let grand=0;arr.forEach(p=>grand+=p.t);
   arr.forEach(p=>{
     const lines=[p.name];
-    G.forEach(([g,label])=>{if(p.g[g])lines.push(`${label} - ${p.g[g].map(x=>`${f(x.a)}×${f(x.r)}`).join(' + ')}`)});
+    const LM=new Map();
+    G.forEach(([g,label])=>{(p.g[g]||[]).forEach(x=>{const l=x.l||label;if(!LM.has(l))LM.set(l,[]);LM.get(l).push(x)})});
+    LM.forEach((xs,l)=>lines.push(`${l} - ${xs.map(x=>`${f(x.a)}×${f(x.r)}`).join(' + ')}`));
     lines.push(`Total - ${f(p.t)}`);
     TXT[p.name]=lines.join('\n');
     if(q&&!p.name.toLowerCase().includes(q))return;
