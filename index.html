@@ -339,7 +339,7 @@ function left(t){
     const a=l.replace(/,/g,'').match(/\d+(?:\.\d+)?/g);
     if(a)s+=parseFloat(a[a.length-1]);
   });
-  return s;
+  return +s.toFixed(2);
 }
 const KEYS=['rate','exp','amp','amadv','rjp','sp','haw'];
 let db=null,base='',REOPEN='',LATEST='',SEL=null;
@@ -357,7 +357,7 @@ function compute(){
   $('s_cash').textContent=cash?'যোগফল: '+cash:'';$('s_pp').textContent=pp?'যোগফল: '+pp:'';
   $('s_gift').textContent=gift?'যোগফল: '+gift:'';$('s_sup').textContent=sup?'যোগফল: '+sup:'';
   const rt=$('rate').value,exp=num($('exp').value);
-  const tot=gift+pp+sup+cash,inc=Math.round(tot*num(rt)/5)*5,net=inc-exp;
+  const tot=+(gift+pp+sup+cash).toFixed(2),inc=Math.round(tot*num(rt)/5)*5,net=inc-exp;
   const auto=Math.round(tot/5)*5;
   const am=$('am').value.trim()?num($('am').value):auto;
   const rj=$('rj').value.trim()?num($('rj').value):auto;
