@@ -148,6 +148,7 @@ body.loading #auth form{display:none}
 #payment .sd{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:10px}
 #payment .sd .sl{max-height:50vh;overflow:auto;margin-top:6px}
 #payment .sd details{margin-top:8px;font-size:14px}#payment .sd summary{color:var(--ac);font-weight:600;cursor:pointer}
+.rw{display:flex;gap:8px}.rw>button{flex:1}
 </style>
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -202,12 +203,12 @@ body.loading #auth form{display:none}
 </div>
 
 <div class="c"><pre id="i_out">ইনপুট দিন…</pre>
-<button id="i_copy">রিপোর্ট কপি করুন</button>
+<div class="rw"><button id="i_copy">রিপোর্ট কপি করুন</button><button class="s" id="i_share">↗ শেয়ার</button></div>
 <button id="i_save">সেভ করুন (আজকের হিসাব পাকা)</button>
 <button class="s" id="i_rreset">রাজু মাসের টাকা নিয়েছে: আগের ০ করুন</button>
 <div id="i_msg"></div></div>
 
-<div class="c"><h2>পুরোনো হিসাব</h2><div class="h" id="i_hist"></div><button class="s" id="i_hmore" style="display:none"></button><pre id="i_hout" style="margin-top:10px"></pre><button class="s" id="i_hre" style="display:none">এই তারিখ আবার করুন</button><button class="s" id="i_hcopy" style="display:none">এই হিসাব কপি করুন</button></div>
+<div class="c"><h2>পুরোনো হিসাব</h2><div class="h" id="i_hist"></div><button class="s" id="i_hmore" style="display:none"></button><pre id="i_hout" style="margin-top:10px"></pre><button class="s" id="i_hre" style="display:none">এই তারিখ আবার করুন</button><div class="rw"><button class="s" id="i_hcopy" style="display:none">এই হিসাব কপি করুন</button><button class="s" id="i_hshare" style="display:none">↗ শেয়ার</button></div></div>
 
 <div class="c"><h2>ব্যাকআপ</h2>
 <button class="s" id="i_bk">ব্যাকআপ কপি করুন</button>
@@ -402,6 +403,13 @@ async function save(){
 $('save').onclick=save;
 $('rreset').onclick=()=>{$('rjp').value='0';compute();localSave(readState());msg('রাজুর আগের ০ করা হয়েছে। সেভ করলে অনলাইনে জমা হবে।')};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copy').textContent='কপি হয়েছে ✓'}catch(e){$('copy').textContent='সিলেক্ট করে কপি করুন'}setTimeout(()=>$('copy').textContent='রিপোর্ট কপি করুন',1800)};
+async function shareTxt(t,btn){
+  if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(t);btn.textContent='কপি হয়েছে (শেয়ার চালু নেই)'}catch(e){btn.textContent='শেয়ার হয়নি'}
+  setTimeout(()=>btn.textContent='↗ শেয়ার',1800);
+}
+$('share').onclick=()=>shareTxt($('out').textContent,$('share'));
+$('hshare').onclick=()=>shareTxt($('hout').textContent,$('hshare'));
 
 $('haw').previousElementSibling.textContent='হাওলাত (সেভ থাকবে, যেকোনো সময় এডিট করুন)';
 $('hsave').onclick=async()=>{
@@ -432,7 +440,7 @@ let HDOCS=[],HALL=false;
 function drawHist(){
   const h=$('hist'),m=$('hmore');h.textContent='';
   if(!HDOCS.length){h.textContent='এখনও কোনো হিসাব সেভ হয়নি।';m.style.display='none';return}
-  (HALL?HDOCS:HDOCS.slice(0,3)).forEach(({id,x})=>{const b=document.createElement('button');b.className='s';b.textContent=x.date;b.onclick=()=>{$('hout').textContent=x.report;$('hcopy').style.display='block';SEL={id,x};$('hre').style.display=id===LATEST?'block':'none'};h.appendChild(b)});
+  (HALL?HDOCS:HDOCS.slice(0,3)).forEach(({id,x})=>{const b=document.createElement('button');b.className='s';b.textContent=x.date;b.onclick=()=>{$('hout').textContent=x.report;$('hcopy').style.display='block';$('hshare').style.display='block';SEL={id,x};$('hre').style.display=id===LATEST?'block':'none'};h.appendChild(b)});
   if(HDOCS.length>3){m.style.display='block';m.textContent=HALL?'কম দেখুন ▲':'সব দেখুন ('+HDOCS.length+') ▼'}else m.style.display='none';
 }
 $('hmore').onclick=()=>{HALL=!HALL;drawHist()};
@@ -487,6 +495,17 @@ const $=id=>document.getElementById('p_'+id);
 const bn=s=>s.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
 const f=x=>String(+x.toFixed(2));
 const G=[['cash','Cashapp'],['sup','All support'],['gift','Gift card'],['pp','PayPal']];
+const BOLD=t=>[...t].map(c=>{const k=c.codePointAt(0);return k>=65&&k<=90?String.fromCodePoint(0x1D5D4+k-65):k>=97&&k<=122?String.fromCodePoint(0x1D5EE+k-97):k>=48&&k<=57?String.fromCodePoint(0x1D7EC+k-48):c}).join('');
+async function copyRich(txt){
+  const bl=txt.split('\n\n').map(b=>b.split('\n'));
+  const plain=bl.map(l=>[BOLD(l[0]),...l.slice(1)].join('\n')).join('\n\n');
+  const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const html=bl.map(l=>'<p><b>'+esc(l[0])+'</b><br>'+l.slice(1).map(esc).join('<br>')+'</p>').join('');
+  if(window.ClipboardItem&&navigator.clipboard.write){
+    try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);return}catch(e){}
+  }
+  await navigator.clipboard.writeText(plain);
+}
 let TXT={};let UN=new Set();let DEC={};let CUR=null;
 const HON=new Set(['md','mohammad','mohammed','muhammad','mohd','mst','mrs','miss','মো','মোঃ','মোহাম্মদ','মুহাম্মদ','মোসাঃ','vai','bhai','bhaiya','vaiya','bhaia','bro','sir','mr','apu','ভাই','ভাইয়া','ভাইজান','আপু','স্যার']);
 const NOISE=new Set(['cp','done','dn','paid','pay','ok','okay','complete','completed','received','recv','sent','venmo','zelle','paypal','cashapp','cash','gift','card','giftcard','support','allsupport','apple','applepay','razer','amazon','chime','steam','google','play','itunes','bank','ডান','পেইড','হয়েছে','সম্পন্ন','btc','bitcoin','eth','ethereum','usdt','usdc','crypto','binance','coinbase','paxful','kraken','transfer','etransfer','interac','wire','wise','payoneer','skrill','neteller','bkash','nagad','rocket','upay','revolut','app','e','trf','tr','ach','check','cheque']);
@@ -627,7 +646,7 @@ function run(){
     h.append(a,b);
     const pre=document.createElement('pre');pre.textContent=lines.slice(1,-1).join('\n');
     const bt=document.createElement('button');bt.textContent='কপি';
-    bt.onclick=async()=>{try{await navigator.clipboard.writeText(TXT[p.name]);bt.textContent='কপি হয়েছে ✓'}catch(e){bt.textContent='ব্যর্থ'}setTimeout(()=>bt.textContent='কপি',1500)};
+    bt.onclick=async()=>{try{await copyRich(TXT[p.name]);bt.textContent='কপি হয়েছে ✓'}catch(e){bt.textContent='ব্যর্থ'}setTimeout(()=>bt.textContent='কপি',1500)};
     d.append(h,pre);
     const vs=Object.keys(p.v).filter(n=>n!==p.name);
     if(vs.length){const nt=document.createElement('div');nt.className='g';nt.textContent='একই ধরা হয়েছে: '+vs.join(', ');d.appendChild(nt)}
@@ -678,7 +697,7 @@ function run(){
 $('q').addEventListener('input',run);
 $('all').onclick=async()=>{
   const t=Object.values(TXT).join('\n\n');
-  try{await navigator.clipboard.writeText(t);$('all').textContent='কপি হয়েছে ✓'}catch(e){$('all').textContent='ব্যর্থ'}
+  try{await copyRich(t);$('all').textContent='কপি হয়েছে ✓'}catch(e){$('all').textContent='ব্যর্থ'}
   setTimeout(run,1500);
 };
 /* ---------- সেভ ও ব্যাকআপ ---------- */
@@ -775,7 +794,7 @@ function renderSaves(){
   const o=mk('button','','লোড'),c=mk('button','s','কপি'),x=mk('button','d','মুছুন');
   let aL=0,aD=0;
   o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);run();persist();msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
-  c.onclick=async()=>{const t=sv.people?sv.people.map(p=>p.txt).join('\n\n'):G.map(([g,l])=>l+'\n'+((sv.cur&&sv.cur[g])||'')).join('\n\n');try{await navigator.clipboard.writeText(t);c.textContent='কপি হয়েছে ✓'}catch(e){c.textContent='ব্যর্থ'}setTimeout(()=>c.textContent='কপি',1500)};
+  c.onclick=async()=>{const t=sv.people?sv.people.map(p=>p.txt).join('\n\n'):G.map(([g,l])=>l+'\n'+((sv.cur&&sv.cur[g])||'')).join('\n\n');try{await copyRich(t);c.textContent='কপি হয়েছে ✓'}catch(e){c.textContent='ব্যর্থ'}setTimeout(()=>c.textContent='কপি',1500)};
   x.onclick=async()=>{if(!aD){aD=1;x.textContent='নিশ্চিত?';setTimeout(()=>{aD=0;x.textContent='মুছুন'},3000);return}
     SAVES=SAVES.filter(z=>z!==sv);OPEN=null;if(DB){try{await DB.collection(SCOL()).doc(sv.id).delete()}catch(e){}}lsSaves();renderSaves()};
   r.append(o,c,x);d.appendChild(r);box.appendChild(d);
