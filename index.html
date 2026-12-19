@@ -155,7 +155,6 @@ body.loading #auth form{display:none}
 <label for="ap">পাসওয়ার্ড</label><input id="ap" type="password" autocomplete="current-password" minlength="6" required>
 <div class="er" id="aer"></div>
 <button type="submit" id="ago">লগইন</button>
-<button type="button" class="s" id="areg">নতুন অ্যাকাউন্ট খুলুন</button>
 <button type="button" class="s" id="afg">পাসওয়ার্ড ভুলে গেছেন?</button>
 <button type="button" class="s" id="aloc" hidden>শুধু এই ফোনে চালু করুন (লগইন ছাড়া)</button>
 </form></div></div>
@@ -283,10 +282,10 @@ if(OK){
 }else{
   B.classList.remove('loading');
   g('anote').style.display='block';g('anote').textContent='Firebase সেটআপ বাকি আছে (index.html-এর ওপরে FIREBASE_CONFIG বসান)। ততক্ষণ নিচের বাটনে শুধু এই ফোনে চালাতে পারবেন।';
-  g('aloc').hidden=false;g('ago').hidden=true;g('areg').hidden=true;g('afg').hidden=true;
+  g('aloc').hidden=false;g('ago').hidden=true;g('afg').hidden=true;
   g('aloc').onclick=()=>{unlock(null);ready(null)};
 }
-g('areg').onclick=()=>mode(!reg);
+
 g('af').onsubmit=async e=>{
   e.preventDefault();if(!auth)return;er('');const b=g('ago');b.disabled=true;
   try{const em=g('ae').value.trim(),pw=g('ap').value;
