@@ -500,7 +500,7 @@ async function copyRich(txt){
   const bl=txt.split('\n\n').map(b=>b.split('\n'));
   const plain=bl.map(l=>[BOLD(l[0]),...l.slice(1)].join('\n')).join('\n\n');
   const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const html=bl.map(l=>'<div><b>'+esc(l[0])+'</b></div>'+l.slice(1).map(x=>'<div>'+esc(x)+'</div>').join('')).join('<div>&nbsp;</div>');
+  const html=bl.map(l=>'<h1><b>'+esc(l[0])+'</b></h1>'+l.slice(1).map(x=>'<div>'+esc(x)+'</div>').join('')).join('<div>&nbsp;</div>');
   if(window.ClipboardItem&&navigator.clipboard.write){
     try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);return}catch(e){}
   }
