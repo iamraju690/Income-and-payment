@@ -141,6 +141,13 @@ body.loading #auth form{display:none}
 #auth button:disabled{opacity:.6}
 #auth .er{color:var(--wr);font-size:14px;min-height:20px;margin-top:10px}
 #auth .nt{font-size:13px;color:var(--wr);margin-bottom:8px;display:none}
+
+.view .hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.view .hist button{width:auto;margin:0;padding:7px 12px;font-size:14px}
+.view .hist button.s.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff}
+#payment .sd{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:10px}
+#payment .sd .sl{max-height:50vh;overflow:auto;margin-top:6px}
+#payment .sd details{margin-top:8px;font-size:14px}#payment .sd summary{color:var(--ac);font-weight:600;cursor:pointer}
 </style>
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -197,7 +204,7 @@ body.loading #auth form{display:none}
 <button class="s" id="i_rreset">রাজু মাসের টাকা নিয়েছে: আগের ০ করুন</button>
 <div id="i_msg"></div></div>
 
-<div class="c"><h2>পুরোনো হিসাব</h2><div class="h" id="i_hist"></div><pre id="i_hout" style="margin-top:10px"></pre><button class="s" id="i_hre" style="display:none">এই তারিখ আবার করুন</button><button class="s" id="i_hcopy" style="display:none">এই হিসাব কপি করুন</button></div>
+<div class="c"><h2>পুরোনো হিসাব</h2><div class="h" id="i_hist"></div><button class="s" id="i_hmore" style="display:none"></button><pre id="i_hout" style="margin-top:10px"></pre><button class="s" id="i_hre" style="display:none">এই তারিখ আবার করুন</button><button class="s" id="i_hcopy" style="display:none">এই হিসাব কপি করুন</button></div>
 
 <div class="c"><h2>ব্যাকআপ</h2>
 <button class="s" id="i_bk">ব্যাকআপ কপি করুন</button>
@@ -218,10 +225,10 @@ body.loading #auth form{display:none}
 </div>
 <div class="c">
 <div class="n"><span>সেভ ও ব্যাকআপ</span></div>
-<div class="g">তালিকা নিজে থেকে সেভ হয় না, প্রতিবার নতুন করে লিখলেই হিসাব আসবে। দরকার হলে নিচে নিজে সেভ বা ব্যাকআপ রাখুন।</div>
-<label>নাম দিয়ে সেভ রাখুন</label><input id="p_sname" placeholder="যেমন 18 Dec">
-<button class="w" id="p_sv">এই তালিকা সেভ করুন</button>
-<div id="p_saves"></div>
+<div class="g">সেভ চাপলে চারটা তালিকা আর প্রত্যেক ব্যক্তির আলাদা মোট ক্লাউডে জমা হবে। সর্বশেষ ৩টা দেখাবে, বাকিগুলো “সব দেখুন” চাপলে।</div>
+<label>সেভের নাম (ফাঁকা রাখলে আজকের তারিখ)</label><input id="p_sname" placeholder="যেমন 18 Dec">
+<button class="w" id="p_sv">চার তালিকা + সবার টোটাল সেভ করুন</button>
+<div class="n" style="margin-top:14px"><span>সেভ করা হিসাব</span></div><div id="p_saves"></div>
 <div class="p"></div>
 <div class="row">
 <button class="s" id="p_bfile">ব্যাকআপ ফাইল</button>
@@ -313,7 +320,7 @@ g('thm').onclick=()=>{ti=(ti+1)%3;tp()};tp();
 g('lgo').onclick=async()=>{
   if(!confirm('লগআউট করবেন?'))return;
   try{if(auth)await auth.signOut()}catch(e){}
-  try{localStorage.removeItem('ic_state');localStorage.removeItem('pt_app');localStorage.removeItem('pt_rate');localStorage.removeItem('pt_noise')}catch(e){}
+  try{localStorage.removeItem('ic_state');localStorage.removeItem('pt_app');localStorage.removeItem('pt_rate');localStorage.removeItem('pt_saves');localStorage.removeItem('pt_noise')}catch(e){}
   location.hash='#home';location.reload();
 };
 })();
@@ -418,14 +425,21 @@ $('hre').onclick=()=>{
   msg('আগের ঘরে '+SEL.x.date+' তারিখের শুরুর হিসাব বসানো হয়েছে। এখন ওই দিনের ইনপুট পেস্ট করে সেভ করুন।');
   window.scrollTo({top:0,behavior:'smooth'});
 };
+let HDOCS=[],HALL=false;
+function drawHist(){
+  const h=$('hist'),m=$('hmore');h.textContent='';
+  if(!HDOCS.length){h.textContent='এখনও কোনো হিসাব সেভ হয়নি।';m.style.display='none';return}
+  (HALL?HDOCS:HDOCS.slice(0,3)).forEach(({id,x})=>{const b=document.createElement('button');b.className='s';b.textContent=x.date;b.onclick=()=>{$('hout').textContent=x.report;$('hcopy').style.display='block';SEL={id,x};$('hre').style.display=id===LATEST?'block':'none'};h.appendChild(b)});
+  if(HDOCS.length>3){m.style.display='block';m.textContent=HALL?'কম দেখুন ▲':'সব দেখুন ('+HDOCS.length+') ▼'}else m.style.display='none';
+}
+$('hmore').onclick=()=>{HALL=!HALL;drawHist()};
 async function loadHist(){
   if(!db)return;
   try{
-    const s=await db.collection(base+'/lists/days').orderBy('ts','desc').limit(30).get();
-    const h=$('hist');h.textContent='';
-    LATEST=s.docs.map(d=>d.id).sort().pop()||'';
-    s.docs.forEach(d=>{const x=d.data();const b=document.createElement('button');b.className='s';b.textContent=x.date;b.onclick=()=>{$('hout').textContent=x.report;$('hcopy').style.display='block';SEL={id:d.id,x};$('hre').style.display=d.id===LATEST?'block':'none'};h.appendChild(b)});
-    if(!s.docs.length)h.textContent='এখনও কোনো হিসাব সেভ হয়নি।';
+    const s=await db.collection(base+'/lists/days').orderBy('ts','desc').limit(200).get();
+    HDOCS=s.docs.map(d=>({id:d.id,x:d.data()}));
+    LATEST=HDOCS.map(d=>d.id).sort().pop()||'';
+    drawHist();
   }catch(e){}
 }
 $('bk').onclick=async()=>{
@@ -470,7 +484,7 @@ const $=id=>document.getElementById('p_'+id);
 const bn=s=>s.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
 const f=x=>String(+x.toFixed(2));
 const G=[['cash','Cashapp'],['sup','All support'],['gift','Gift card'],['pp','PayPal']];
-let TXT={};let UN=new Set();let DEC={};
+let TXT={};let UN=new Set();let DEC={};let CUR=null;
 const HON=new Set(['md','mohammad','mohammed','muhammad','mohd','mst','mrs','miss','মো','মোঃ','মোহাম্মদ','মুহাম্মদ','মোসাঃ','vai','bhai','bhaiya','vaiya','bhaia','bro','sir','mr','apu','ভাই','ভাইয়া','ভাইজান','আপু','স্যার']);
 const NOISE=new Set(['cp','done','dn','paid','pay','ok','okay','complete','completed','received','recv','sent','venmo','zelle','paypal','cashapp','cash','gift','card','giftcard','support','allsupport','apple','applepay','razer','amazon','chime','steam','google','play','itunes','bank','ডান','পেইড','হয়েছে','সম্পন্ন','btc','bitcoin','eth','ethereum','usdt','usdc','crypto','binance','coinbase','paxful','kraken','transfer','etransfer','interac','wire','wise','payoneer','skrill','neteller','bkash','nagad','rocket','upay','revolut','app','e','trf','tr','ach','check','cheque']);
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ø/g,'o').replace(/đ/g,'d').replace(/ł/g,'l');
@@ -628,6 +642,7 @@ function run(){
     }
     list.appendChild(d);
   });
+  CUR={grand:+grand.toFixed(2),people:arr.map(p=>({name:p.name,t:+p.t.toFixed(2),txt:TXT[p.name]}))};
   const aud=$('audit');aud.textContent='';
   let sumLists=0,flagsAll=[],drops=0;
   G.forEach(([g,label])=>{
@@ -666,14 +681,14 @@ $('all').onclick=async()=>{
 /* ---------- সেভ ও ব্যাকআপ ---------- */
 const FIELDS=['rate','noise','gift','pp','sup','cash'];
 let SAVES=[],DB=null,UID=null,lastTs=0,syncT=null;
-const setSt=t=>{$('st').textContent='তালিকা সেভ হয় না। শুধু রেট আর বাড়তি শব্দ মনে থাকে।'};
+const setSt=t=>{$('st').textContent='রেট ও বাড়তি শব্দ নিজে থেকে মনে থাকে। তালিকা সেভ বাটনে সেভ হয়।'};
 const applyS=o=>{if(o)['rate','noise'].forEach(k=>{if(typeof o[k]==='string')$(k).value=o[k]})};
 const msg=t=>{$('bmsg').textContent=t};
 const snap=()=>{const o={};FIELDS.forEach(k=>o[k]=$(k).value);return o};
 const apply=o=>{if(o)FIELDS.forEach(k=>{if(typeof o[k]==='string')$(k).value=o[k]})};
-const docNow=()=>({cur:{rate:$('rate').value,noise:$('noise').value},saves:SAVES,ts:lastTs});
+const docNow=()=>({cur:{rate:$('rate').value,noise:$('noise').value},ts:lastTs});
 function persist(){
-  lastTs=Date.now();
+  lastTs=Date.now();lsSaves();
   const d=docNow();
   try{localStorage.setItem('pt_app',JSON.stringify(d));setSt('ফোনে সেভ হয়েছে ✓')}catch(e){setSt('সেভ হয়নি, ব্যাকআপ ফাইল রাখুন')}
   if(DB){clearTimeout(syncT);syncT=setTimeout(async()=>{
@@ -681,9 +696,10 @@ function persist(){
   },1200)}
 }
 function loadLocal(){
+  try{const r=localStorage.getItem('pt_saves');if(r)SAVES=JSON.parse(r).map(x=>({...x,id:x.id||'s_'+x.ts}))}catch(e){}
   try{
     const r=localStorage.getItem('pt_app');
-    if(r){const d=JSON.parse(r);applyS(d.cur);SAVES=Array.isArray(d.saves)?d.saves:[];lastTs=d.ts||0;return}
+    if(r){const d=JSON.parse(r);applyS(d.cur);lastTs=d.ts||0;return}
     const a=localStorage.getItem('pt_rate'),b=localStorage.getItem('pt_noise');
     if(a)$('rate').value=a;if(b)$('noise').value=b;
   }catch(e){}
@@ -698,12 +714,13 @@ async function initCloud(){
     const sn=await DB.doc('data/users/'+UID+'/main').get();
     const d=sn.exists?sn.data():null;
     if(d&&(d.ts||0)>lastTs){
-      applyS(d.cur);SAVES=Array.isArray(d.saves)?d.saves:[];lastTs=d.ts||0;
+      applyS(d.cur);lastTs=d.ts||0;
       try{localStorage.setItem('pt_app',JSON.stringify(docNow()))}catch(e){}
       run();renderSaves();setSt('ক্লাউড থেকে আনা হয়েছে ✓');
     }else if(lastTs){
       await DB.doc('data/users/'+UID+'/main').set(docNow());setSt('ফোনে ও ক্লাউডে সেভ আছে ✓');
     }else setSt('ক্লাউড সেভ চালু ✓');
+    await syncUn();await loadCloudSaves();
   }catch(e){}
 }
 function confirmBtn(btn,label,fn){
@@ -714,29 +731,61 @@ function confirmBtn(btn,label,fn){
   });
 }
 const fmt=ts=>{try{return new Date(ts).toLocaleString('bn-BD',{dateStyle:'medium',timeStyle:'short'})}catch(e){return ''}};
+let SHOWALL=false,OPEN=null;
+const SCOL=()=>'data/users/'+UID+'/paylists/saves';
+function lsSaves(){try{localStorage.setItem('pt_saves',JSON.stringify(SAVES.slice(0,60)))}catch(e){}}
+async function syncUn(){
+  if(!DB)return;
+  for(const l of SAVES.filter(x=>x.un)){try{const {id,un,...r}=l;await DB.collection(SCOL()).doc(id).set(r);delete l.un}catch(e){}}
+}
+async function loadCloudSaves(){
+  if(!DB)return;
+  try{
+    const q=await DB.collection(SCOL()).orderBy('ts','desc').limit(200).get();
+    const cl=q.docs.map(d=>({id:d.id,...d.data()}));
+    SAVES=[...cl,...SAVES.filter(x=>x.un&&!cl.some(c=>c.id===x.id))].sort((a,b)=>b.ts-a.ts);
+    lsSaves();renderSaves();
+  }catch(e){}
+}
+function mk(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 function renderSaves(){
   const box=$('saves');box.textContent='';
-  SAVES.forEach(sv=>{
-    const r=document.createElement('div');r.className='sv';
-    const l=document.createElement('div');
-    const n=document.createElement('div');n.textContent=sv.name;n.style.fontWeight='700';
-    const t=document.createElement('div');t.className='g';t.textContent=fmt(sv.ts);
-    l.append(n,t);
-    const b=document.createElement('div');b.className='row';
-    const o=document.createElement('button');o.textContent='লোড';
-    const x=document.createElement('button');x.className='d';x.textContent='মুছুন';
-    let armL=0,armD=0;
-    o.onclick=()=>{if(!armL){armL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{armL=0;o.textContent='লোড'},3000);return}
-      apply(sv.cur);run();persist();msg(`“${sv.name}” লোড হয়েছে`);armL=0;o.textContent='লোড'};
-    x.onclick=()=>{if(!armD){armD=1;x.textContent='নিশ্চিত?';setTimeout(()=>{armD=0;x.textContent='মুছুন'},3000);return}
-      SAVES=SAVES.filter(z=>z!==sv);renderSaves();persist()};
-    b.append(o,x);r.append(l,b);box.appendChild(r);
-  });
+  if(!SAVES.length){box.appendChild(mk('div','g','এখনও কোনো সেভ নেই।'));return}
+  const vis=SHOWALL?SAVES:SAVES.slice(0,3);
+  if(OPEN&&!vis.some(x=>x.id===OPEN))OPEN=null;
+  const h=mk('div','hist');
+  vis.forEach(sv=>{const b=mk('button','s'+(sv.id===OPEN?' on':''),sv.name);b.onclick=()=>{OPEN=OPEN===sv.id?null:sv.id;renderSaves()};h.appendChild(b)});
+  box.appendChild(h);
+  if(SAVES.length>3){const m=mk('button','s w',SHOWALL?'কম দেখুন ▲':'সব দেখুন ('+SAVES.length+') ▼');m.onclick=()=>{SHOWALL=!SHOWALL;renderSaves()};box.appendChild(m)}
+  const sv=SAVES.find(x=>x.id===OPEN);if(!sv)return;
+  const d=mk('div','sd');
+  d.appendChild(mk('div','n',sv.name));
+  d.appendChild(mk('div','g',fmt(sv.ts)+(sv.people?' · '+sv.people.length+' জন · সর্বমোট '+f(sv.grand):'')));
+  const L=mk('div','sl');
+  if(sv.people)sv.people.forEach(p=>{const r=mk('div','p');const n=mk('div','n');n.append(mk('span','',p.name),mk('span','t',f(p.t)));r.append(n,mk('pre','',p.txt.split('\n').slice(1,-1).join('\n')));L.appendChild(r)});
+  else L.appendChild(mk('div','g','এই সেভে শুধু চারটা তালিকা আছে। “লোড” চাপলে হিসাব আবার আসবে।'));
+  d.appendChild(L);
+  const dt=mk('details');dt.appendChild(mk('summary','','চার তালিকা দেখুন'));
+  G.forEach(([g,label])=>{const t=(sv.cur&&sv.cur[g])||'';if(t.trim()){dt.appendChild(mk('div','n',label));dt.appendChild(mk('pre','',t))}});
+  d.appendChild(dt);
+  const r=mk('div','row');
+  const o=mk('button','','লোড'),c=mk('button','s','কপি'),x=mk('button','d','মুছুন');
+  let aL=0,aD=0;
+  o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);run();persist();msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
+  c.onclick=async()=>{const t=sv.people?sv.people.map(p=>p.txt).join('\n\n'):G.map(([g,l])=>l+'\n'+((sv.cur&&sv.cur[g])||'')).join('\n\n');try{await navigator.clipboard.writeText(t);c.textContent='কপি হয়েছে ✓'}catch(e){c.textContent='ব্যর্থ'}setTimeout(()=>c.textContent='কপি',1500)};
+  x.onclick=async()=>{if(!aD){aD=1;x.textContent='নিশ্চিত?';setTimeout(()=>{aD=0;x.textContent='মুছুন'},3000);return}
+    SAVES=SAVES.filter(z=>z!==sv);OPEN=null;if(DB){try{await DB.collection(SCOL()).doc(sv.id).delete()}catch(e){}}lsSaves();renderSaves()};
+  r.append(o,c,x);d.appendChild(r);box.appendChild(d);
 }
-$('sv').onclick=()=>{
+$('sv').onclick=async()=>{
+  run();
+  if(!CUR||!CUR.people.length){msg('আগে চার তালিকায় লিখুন বা পেস্ট করুন');return}
   const nm=$('sname').value.trim()||new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-  SAVES.unshift({name:nm,ts:Date.now(),cur:snap()});SAVES=SAVES.slice(0,30);
-  $('sname').value='';renderSaves();persist();msg(`“${nm}” নামে সেভ হয়েছে`);
+  const sv={id:'s_'+Date.now(),name:nm,ts:Date.now(),cur:snap(),people:CUR.people,grand:CUR.grand,un:true};
+  SAVES.unshift(sv);$('sname').value='';OPEN=sv.id;
+  lsSaves();renderSaves();persist();
+  await syncUn();lsSaves();renderSaves();
+  msg(sv.un?'“'+nm+'” ফোনে সেভ হয়েছে (ক্লাউডে যায়নি)':'“'+nm+'” সেভ হয়েছে ✓ (ক্লাউডে)');
 };
 const bkText=()=>JSON.stringify({app:'person-total',v:1,exported:new Date().toISOString(),cur:snap(),saves:SAVES},null,1);
 $('bfile').onclick=async()=>{
@@ -754,8 +803,8 @@ $('bcopy').onclick=async()=>{
 function restore(text){
   let d;try{d=JSON.parse(text)}catch(e){msg('ব্যাকআপটা পড়া যায়নি, পুরো লেখা ঠিকমতো দিন');return}
   if(!d||typeof d!=='object'||!d.cur){msg('এটা এই অ্যাপের ব্যাকআপ না');return}
-  apply(d.cur);SAVES=Array.isArray(d.saves)?d.saves:SAVES;
-  run();renderSaves();persist();msg('রিস্টোর হয়েছে ✓');
+  apply(d.cur);if(Array.isArray(d.saves)){const m=new Map(SAVES.map(x=>[x.id,x]));d.saves.forEach(x=>{if(!x)return;x.id=x.id||'s_'+x.ts;if(!m.has(x.id)){x.un=true;m.set(x.id,x)}});SAVES=[...m.values()].sort((a,b)=>b.ts-a.ts)}
+  run();renderSaves();persist();msg('রিস্টোর হয়েছে ✓');syncUn().then(renderSaves);
 }
 $('bpick').onclick=()=>$('bin').click();
 $('bin').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f);e.target.value=''};
