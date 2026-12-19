@@ -500,7 +500,9 @@ async function copyRich(txt){
   const bl=txt.split('\n\n').map(b=>b.split('\n'));
   const plain=bl.map(l=>[BOLD(l[0]),...l.slice(1)].join('\n')).join('\n\n');
   const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const html=bl.map(l=>'<h1><b>'+esc(l[0])+'</b></h1>'+l.slice(1).map(x=>'<div>'+esc(x)+'</div>').join('')).join('<div>&nbsp;</div>');
+  /* শুধু নাম <b> বোল্ড; নিচের সব লাইন স্পষ্টভাবে normal। h1/div নেই, তাই Keep-এ বোল্ড নিচে গড়িয়ে আসে না */
+  const NM='<span style="font-weight:400;font-style:normal;text-decoration:none">';
+  const html=bl.map(l=>'<b>'+esc(l[0])+'</b>'+l.slice(1).map(x=>'<br>'+NM+esc(x)+'</span>').join('')).join('<br><br>');
   if(window.ClipboardItem&&navigator.clipboard.write){
     try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);return}catch(e){}
   }
