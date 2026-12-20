@@ -222,6 +222,7 @@ body.loading #auth form{display:none}
 </div>
 <div id="payment" class="view" hidden><div class="bar"><button class="menu" data-menu aria-label="মেনু">☰</button><a class="back" href="#home">‹ হোম</a><strong>পেমেন্ট</strong><img data-logo alt=""></div>
 <div class="seg"><a class="on" href="#payment">হিসাব</a><a class="" href="#paid">Paid / Unpaid</a></div>
+<div class="c" id="p_edit" hidden><div class="n"><span id="p_edtx"></span></div><div class="row"><button id="p_edup">এই সেভ আপডেট করুন</button><button class="s" id="p_edcx">এডিট বাতিল</button></div></div>
 
 <div class="c">
 <label>Gift card-এর ফিক্সড রেট (× না থাকলে এটা ধরা হবে)</label><input id="p_rate" inputmode="decimal" value="102">
@@ -819,7 +820,7 @@ async function loadCloudSaves(){
 }
 function mk(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 function renderSaves(){
-  refreshX();
+  refreshX();showEdit();
   const box=$('saves');box.textContent='';
   if(!SAVES.length){box.appendChild(mk('div','g','এখনও কোনো সেভ নেই।'));return}
   const vis=SHOWALL?SAVES:SAVES.slice(0,3);
@@ -849,7 +850,7 @@ function renderSaves(){
   const r=mk('div','row');
   const o=mk('button','','লোড'),c=mk('button','s','কপি'),x=mk('button','d','মুছুন');
   let aL=0,aD=0;
-  o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);run();persist();msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
+  o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);EDIT=sv.id;showEdit();run();persist();msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
   c.onclick=async()=>{const t=sv.people?sv.people.map(p=>p.txt).join('\n\n'):G.map(([g,l])=>l+'\n'+((sv.cur&&sv.cur[g])||'')).join('\n\n');try{await copyRich(t);c.textContent='কপি হয়েছে ✓'}catch(e){c.textContent='ব্যর্থ'}setTimeout(()=>c.textContent='কপি',1500)};
   x.onclick=async()=>{if(!aD){aD=1;x.textContent='নিশ্চিত?';setTimeout(()=>{aD=0;x.textContent='মুছুন'},3000);return}
     SAVES=SAVES.filter(z=>z!==sv);OPEN=null;if(DB){try{await DB.collection(SCOL()).doc(sv.id).delete()}catch(e){}}lsSaves();renderSaves()};
@@ -889,6 +890,25 @@ $('bin').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileRea
 confirmBtn($('bpaste'),'পেস্ট করা ব্যাকআপ রিস্টোর',()=>{const t=$('bk').value.trim();if(!t){msg('আগে ব্যাকআপ লেখা পেস্ট করুন');return}restore(t)});
 confirmBtn($('clr'),'নতুন দিন: চারটা তালিকা খালি করুন',()=>{['gift','pp','sup','cash'].forEach(k=>$(k).value='');DEC={};run();persist();msg('তালিকা খালি হয়েছে। দরকার হলে “নাম দিয়ে সেভ” থেকে আগেরটা ফিরে পাবেন।')});
 
+/* ===== সেভ করা হিসাব এডিট ===== */
+let EDIT=null;
+function showEdit(){
+  const sv=SAVES.find(x=>x.id===EDIT);if(!sv)EDIT=null;
+  $('edit').hidden=!sv;
+  if(sv)$('edtx').textContent='এডিট মোড: '+sv.name+' ('+dshow(dayOf(sv))+') — ওপরের ইনপুট বদলে "আপডেট" চাপুন';
+}
+$('edup').onclick=async()=>{
+  const sv=SAVES.find(x=>x.id===EDIT);if(!sv){showEdit();return}
+  run();
+  if(!CUR||!CUR.people.length){msg('ইনপুটে কোনো হিসাব নেই, আপডেট করা যায়নি');return}
+  const old=new Map((sv.people||[]).map(p=>[pk(p.name),p.t])),keep=[];let lost=0;
+  CUR.people.forEach(p=>{const k=pk(p.name);if(isPd(sv,k)){if(old.get(k)===p.t)keep.push(k);else lost++}});
+  sv.cur=snap();sv.people=CUR.people;sv.grand=CUR.grand;sv.paid=keep;sv.upd=Date.now();sv.un=true;
+  EDIT=null;lsSaves();renderSaves();persist();
+  await syncUn();lsSaves();renderSaves();
+  msg('"'+sv.name+'" আপডেট হয়েছে'+(sv.un?' (ক্লাউডে পাঠানো বাকি, নেট এলে যাবে)':' ও ক্লাউডে সেভ হয়েছে')+(lost?' · '+lost+' জনের টাকা বদলেছে, তাই তাদের আবার Unpaid করা হয়েছে':''));
+};
+$('edcx').onclick=()=>{EDIT=null;showEdit();msg('এডিট বাতিল করা হয়েছে')};
 /* ===== Top Worker + Paid/Unpaid ===== */
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayOf=sv=>sv.day||ymd(new Date(sv.ts));
