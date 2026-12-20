@@ -831,6 +831,13 @@ function renderSaves(){
   const d=mk('div','sd');
   d.appendChild(mk('div','n',sv.name));
   d.appendChild(mk('div','g',fmt(sv.ts)+(sv.people?' · '+sv.people.length+' জন · সর্বমোট '+f(sv.grand):'')));
+  if(sv.people){
+    d.appendChild(mk('div','g','হিসাবের তারিখ: '+dshow(dayOf(sv))));
+    const dr=mk('div','row'),di=mk('input');di.type='date';di.value=dayOf(sv);
+    const dbtn=mk('button','s','তারিখ বদলান');
+    dbtn.onclick=()=>{if(!di.value)return;sv.day=di.value;delete sv.final;sv.un=true;lsSaves();renderSaves();syncUn().then(()=>{lsSaves();renderSaves()});msg('হিসাবের তারিখ '+dshow(di.value)+' করা হয়েছে')};
+    dr.append(di,dbtn);d.appendChild(dr);
+  }
   const L=mk('div','sl');
   if(sv.people)sv.people.forEach(p=>{const r=mk('div','p');const n=mk('div','n');n.append(mk('span','',p.name),mk('span','t',f(p.t)));r.append(n,mk('pre','',p.txt.split('\n').slice(1,-1).join('\n')));L.appendChild(r)});
   else L.appendChild(mk('div','g','এই সেভে শুধু চারটা তালিকা আছে। “লোড” চাপলে হিসাব আবার আসবে।'));
