@@ -800,7 +800,7 @@ function confirmBtn(btn,label,fn){
     btn._t=setTimeout(()=>{btn.dataset.arm='';btn.textContent=label},3000);
   });
 }
-const fmt=ts=>{try{return new Date(ts).toLocaleString('bn-BD',{dateStyle:'medium',timeStyle:'short'})}catch(e){return ''}};
+const fmt=ts=>{try{const d=new Date(ts);return dshow(ymd(d))+' '+d.toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
 let SHOWALL=false,OPEN=null;
 const SCOL=()=>'data/users/'+UID+'/paylists/saves';
 function lsSaves(){try{localStorage.setItem('pt_saves',JSON.stringify(SAVES.slice(0,60)))}catch(e){}}
@@ -858,7 +858,7 @@ function renderSaves(){
 $('sv').onclick=async()=>{
   run();
   if(!CUR||!CUR.people.length){msg('আগে চার তালিকায় লিখুন বা পেস্ট করুন');return}
-  const day=$('sday').value||ymd(new Date());const nm=$('sname').value.trim()||new Date(day+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const day=$('sday').value||ymd(new Date());const nm=$('sname').value.trim()||dshow(day);
   const sv={id:'s_'+Date.now(),name:nm,day,ts:Date.now(),cur:snap(),people:CUR.people,grand:CUR.grand,un:true};
   SAVES.unshift(sv);$('sname').value='';OPEN=sv.id;
   lsSaves();renderSaves();persist();
@@ -893,7 +893,7 @@ confirmBtn($('clr'),'নতুন দিন: চারটা তালিকা 
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayOf=sv=>sv.day||ymd(new Date(sv.ts));
 const pk=n=>String(n).trim().toLowerCase();
-const dshow=d=>d.split('-').reverse().join('/');
+const dshow=d=>d.split('-').reverse().join('-');
 const isPd=(sv,k)=>!!sv.paid&&sv.paid.includes(k);
 const setPd=(sv,k,on)=>{const a=(sv.paid||[]).filter(x=>x!==k);if(on)a.push(k);sv.paid=a};
 const touch=()=>{lsSaves();refreshX();syncUn().then(lsSaves)};
@@ -964,7 +964,7 @@ function renderPaid(){
   const L=$('plist');L.textContent='';let tp=0,tu=0,np=0,nu=0,shown=0;
   let list=ok.slice().sort((a,b)=>dayOf(b).localeCompare(dayOf(a))),scope;
   if(day){list=list.filter(sv=>dayOf(sv)===day);scope=dshow(day)}
-  else if(ym)scope='মাস '+ym.split('-').reverse().join('/');
+  else if(ym)scope='মাস '+ym.split('-').reverse().join('-');
   else if(!q&&PST!=='unpaid'){list=list.slice(0,1);scope='সর্বশেষ দিন'+(list[0]?' '+dshow(dayOf(list[0])):'')}
   else scope='সব তারিখ';
   list.forEach(sv=>{
