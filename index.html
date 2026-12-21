@@ -832,9 +832,9 @@ function renderSaves(){
   const sv=SAVES.find(x=>x.id===OPEN);if(!sv)return;
   const d=mk('div','sd');
   d.appendChild(mk('div','n',sv.name));
-  d.appendChild(mk('div','g',fmt(sv.ts)+(sv.people?' · '+sv.people.length+' জন · সর্বমোট '+f(sv.grand):'')));
+  d.appendChild(mk('div','g',sv.people?'হিসাবের তারিখ: '+dshow(dayOf(sv))+' · '+sv.people.length+' জন · সর্বমোট '+f(sv.grand):fmt(sv.ts)));
+  if(sv.people)d.appendChild(mk('div','g','সেভ করা হয়েছে: '+fmt(sv.ts)+(sv.upd?' · আপডেট: '+fmt(sv.upd):'')));
   if(sv.people){
-    d.appendChild(mk('div','g','হিসাবের তারিখ: '+dshow(dayOf(sv))));
     const dr=mk('div','row'),di=mk('input');di.type='date';di.value=dayOf(sv);
     const dbtn=mk('button','s','তারিখ বদলান');
     dbtn.onclick=()=>{if(!di.value)return;sv.day=di.value;delete sv.final;sv.un=true;lsSaves();renderSaves();syncUn().then(()=>{lsSaves();renderSaves()});msg('হিসাবের তারিখ '+dshow(di.value)+' করা হয়েছে')};
@@ -850,13 +850,18 @@ function renderSaves(){
   const r=mk('div','row');
   const o=mk('button','','লোড'),c=mk('button','s','কপি'),x=mk('button','d','মুছুন');
   let aL=0,aD=0;
-  o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);EDIT=sv.id;showEdit();run();persist();msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
+  o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);EDIT=sv.id;$('sday').value=dayOf(sv);$('sname').value='';showEdit();run();persist();msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
   c.onclick=async()=>{const t=sv.people?sv.people.map(p=>p.txt).join('\n\n'):G.map(([g,l])=>l+'\n'+((sv.cur&&sv.cur[g])||'')).join('\n\n');try{await copyRich(t);c.textContent='কপি হয়েছে ✓'}catch(e){c.textContent='ব্যর্থ'}setTimeout(()=>c.textContent='কপি',1500)};
   x.onclick=async()=>{if(!aD){aD=1;x.textContent='নিশ্চিত?';setTimeout(()=>{aD=0;x.textContent='মুছুন'},3000);return}
     SAVES=SAVES.filter(z=>z!==sv);OPEN=null;if(DB){try{await DB.collection(SCOL()).doc(sv.id).delete()}catch(e){}}lsSaves();renderSaves()};
   r.append(o,c,x);d.appendChild(r);box.appendChild(d);
 }
 $('sv').onclick=async()=>{
+  const ed=SAVES.find(x=>x.id===EDIT);
+  if(ed){
+    if(!SVARM){SVARM=1;const b=$('sv'),t=b.textContent;b.textContent='"'+ed.name+'" ('+dshow(dayOf(ed))+') এর হিসাব আপডেট হবে, নিশ্চিত করতে আবার চাপুন';setTimeout(()=>{SVARM=0;b.textContent=t},4000);return}
+    SVARM=0;return $('edup').onclick();
+  }
   run();
   if(!CUR||!CUR.people.length){msg('আগে চার তালিকায় লিখুন বা পেস্ট করুন');return}
   const day=$('sday').value||ymd(new Date());const nm=$('sname').value.trim()||dshow(day);
@@ -891,11 +896,11 @@ confirmBtn($('bpaste'),'পেস্ট করা ব্যাকআপ রি�
 confirmBtn($('clr'),'নতুন দিন: চারটা তালিকা খালি করুন',()=>{['gift','pp','sup','cash'].forEach(k=>$(k).value='');DEC={};run();persist();msg('তালিকা খালি হয়েছে। দরকার হলে “নাম দিয়ে সেভ” থেকে আগেরটা ফিরে পাবেন।')});
 
 /* ===== সেভ করা হিসাব এডিট ===== */
-let EDIT=null;
+let EDIT=null,SVARM=0;
 function showEdit(){
   const sv=SAVES.find(x=>x.id===EDIT);if(!sv)EDIT=null;
   $('edit').hidden=!sv;
-  if(sv)$('edtx').textContent='এডিট মোড: '+sv.name+' ('+dshow(dayOf(sv))+') — ওপরের ইনপুট বদলে "আপডেট" চাপুন';
+  if(sv)$('edtx').textContent='এডিট মোড: '+sv.name+' ('+dshow(dayOf(sv))+') — ইনপুট বদলে সেভ বা আপডেট চাপলে এই তারিখের হিসাবটাই বদলাবে, নাম ও তারিখ একই থাকবে';
 }
 $('edup').onclick=async()=>{
   const sv=SAVES.find(x=>x.id===EDIT);if(!sv){showEdit();return}
@@ -904,11 +909,11 @@ $('edup').onclick=async()=>{
   const old=new Map((sv.people||[]).map(p=>[pk(p.name),p.t])),keep=[];let lost=0;
   CUR.people.forEach(p=>{const k=pk(p.name);if(isPd(sv,k)){if(old.get(k)===p.t)keep.push(k);else lost++}});
   sv.cur=snap();sv.people=CUR.people;sv.grand=CUR.grand;sv.paid=keep;sv.upd=Date.now();sv.un=true;
-  EDIT=null;lsSaves();renderSaves();persist();
+  EDIT=null;$('sday').value=ymd(new Date());lsSaves();renderSaves();persist();
   await syncUn();lsSaves();renderSaves();
   msg('"'+sv.name+'" আপডেট হয়েছে'+(sv.un?' (ক্লাউডে পাঠানো বাকি, নেট এলে যাবে)':' ও ক্লাউডে সেভ হয়েছে')+(lost?' · '+lost+' জনের টাকা বদলেছে, তাই তাদের আবার Unpaid করা হয়েছে':''));
 };
-$('edcx').onclick=()=>{EDIT=null;showEdit();msg('এডিট বাতিল করা হয়েছে')};
+$('edcx').onclick=()=>{EDIT=null;$('sday').value=ymd(new Date());showEdit();msg('এডিট বাতিল করা হয়েছে')};
 /* ===== Top Worker + Paid/Unpaid ===== */
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayOf=sv=>sv.day||ymd(new Date(sv.ts));
