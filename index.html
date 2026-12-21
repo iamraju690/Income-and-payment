@@ -526,7 +526,7 @@ async function copyRich(txt){
   }
   await navigator.clipboard.writeText(plain);
 }
-let TXT={};let UN=new Set();let DEC={};let CUR=null;
+let TXT={},TXD={};const OPENP=new Set();let UN=new Set();let DEC={};let CUR=null;
 const HON=new Set(['md','mohammad','mohammed','muhammad','mohd','mst','mrs','miss','মো','মোঃ','মোহাম্মদ','মুহাম্মদ','মোসাঃ','vai','bhai','bhaiya','vaiya','bhaia','bro','sir','mr','apu','ভাই','ভাইয়া','ভাইজান','আপু','স্যার']);
 const NOISE=new Set(['cp','done','dn','paid','pay','ok','okay','complete','completed','received','recv','sent','venmo','zelle','paypal','cashapp','cash','gift','card','giftcard','support','allsupport','apple','applepay','razer','amazon','chime','steam','google','play','itunes','bank','ডান','পেইড','হয়েছে','সম্পন্ন','btc','bitcoin','eth','ethereum','usdt','usdc','crypto','binance','coinbase','paxful','kraken','transfer','etransfer','interac','wire','wise','payoneer','skrill','neteller','bkash','nagad','rocket','upay','revolut','app','e','trf','tr','ach','check','cheque']);
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ø/g,'o').replace(/đ/g,'d').replace(/ł/g,'l');
@@ -678,14 +678,21 @@ function run(){
   }
   const q=$('q').value.trim().toLowerCase();
   P.forEach(p=>{p.name=Object.keys(p.v).sort((a,b)=>b.length-a.length)[0]});const arr=P.slice().sort((a,b)=>b.t-a.t);
-  const list=$('list');list.textContent='';TXT={};
+  const list=$('list');list.textContent='';TXT={};TXD={};
   let grand=0;arr.forEach(p=>grand+=p.t);
   arr.forEach(p=>{
-    const lines=[p.name];
+    const lines=[p.name],dl=[p.name];
     const LM=new Map();
     G.forEach(([g,label])=>{(p.g[g]||[]).forEach(x=>{const l=x.l||label;if(!LM.has(l))LM.set(l,[]);LM.get(l).push(x)})});
-    LM.forEach((xs,l)=>lines.push(`${l} - ${xs.map(x=>`${f(x.a)}×${f(x.r)}`).join(' + ')}`));
-    lines.push(`Total - ${f(p.t)}`);
+    LM.forEach((xs,l)=>{
+      const byR=new Map();xs.forEach(x=>{if(!byR.has(x.r))byR.set(x.r,[]);byR.get(x.r).push(x)});
+      byR.forEach((ys,r)=>{
+        lines.push(`${l} - ${f(+ys.reduce((a,x)=>a+x.a,0).toFixed(2))}×${f(r)}`);
+        dl.push(`${l} - ${ys.map(x=>`${f(x.a)}×${f(x.r)}`).join(' + ')} = ${f(+ys.reduce((a,x)=>a+x.a*x.r,0).toFixed(2))}`);
+      });
+    });
+    lines.push(`Total - ${f(p.t)}`);dl.push(`Total - ${f(p.t)}`);
+    TXD[p.name]=dl.join('\n');
     TXT[p.name]=lines.join('\n');
     if(q&&!p.name.toLowerCase().includes(q))return;
     const d=document.createElement('div');d.className='p';
@@ -700,6 +707,16 @@ function run(){
     const vs=Object.keys(p.v).filter(n=>n!==p.name);
     if(vs.length){const nt=document.createElement('div');nt.className='g';nt.textContent='একই ধরা হয়েছে: '+vs.join(', ');d.appendChild(nt)}
     d.appendChild(bt);
+    {
+      let open=OPENP.has(p.name);
+      const bd=document.createElement('button'),bc=document.createElement('button');
+      bd.className='s';bc.className='s';bd.style.marginLeft='8px';bc.style.marginLeft='8px';
+      const paint=()=>{pre.textContent=(open?dl:lines).slice(1,-1).join('\n');bd.textContent=open?'সংক্ষিপ্ত':'বিস্তারিত';bc.hidden=!open};
+      bc.textContent='বিস্তারিত কপি';paint();
+      bd.onclick=()=>{open=!open;open?OPENP.add(p.name):OPENP.delete(p.name);paint()};
+      bc.onclick=async()=>{try{await copyRich(TXD[p.name]);bc.textContent='কপি হয়েছে ✓'}catch(e){bc.textContent='ব্যর্থ'}setTimeout(()=>bc.textContent='বিস্তারিত কপি',1500)};
+      d.append(bd,bc);
+    }
     (p.j||[]).forEach(j=>{
       const ub=document.createElement('button');ub.className='s';ub.style.marginLeft='8px';ub.textContent=`“${j.name}” আলাদা করুন`;
       ub.onclick=()=>{DEC[j.key]='no';run()};d.appendChild(ub);
