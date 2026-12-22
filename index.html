@@ -146,7 +146,7 @@ body.loading #auth form{display:none}
 .view .hist button{width:auto;margin:0;padding:7px 12px;font-size:14px}
 .view .hist button.s.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff}
 #payment .sd{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:10px}
-#payment .sd .sl{max-height:50vh;overflow:auto;margin-top:6px}
+#payment .sd .sl{margin-top:6px}
 #payment .sd details{margin-top:8px;font-size:14px}#payment .sd summary{color:var(--ac);font-weight:600;cursor:pointer}
 .rw{display:flex;gap:8px}.rw>button{flex:1}
 .seg{display:flex;gap:6px;margin:10px 0}.seg a{flex:1;text-align:center;padding:9px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);text-decoration:none;font-weight:700;font-size:14px}.seg a.on{background:var(--ac);color:#fff;border-color:var(--ac)}
@@ -678,7 +678,7 @@ function run(){
   }
   const q=$('q').value.trim().toLowerCase();
   P.forEach(p=>{p.name=Object.keys(p.v).sort((a,b)=>b.length-a.length)[0]});const arr=P.slice().sort((a,b)=>b.t-a.t);
-  const list=$('list');list.textContent='';TXT={};TXD={};
+  const list=$('list');list.textContent='';TXT={};TXD={};const MS=matchedSave();
   let grand=0;arr.forEach(p=>grand+=p.t);
   arr.forEach(p=>{
     const lines=[p.name],dl=[p.name];
@@ -716,6 +716,11 @@ function run(){
       bd.onclick=()=>{open=!open;open?OPENP.add(p.name):OPENP.delete(p.name);paint()};
       bc.onclick=async()=>{try{await copyRich(TXD[p.name]);bc.textContent='কপি হয়েছে ✓'}catch(e){bc.textContent='ব্যর্থ'}setTimeout(()=>bc.textContent='বিস্তারিত কপি',1500)};
       d.append(bd,bc);
+      if(MS&&(MS.people||[]).some(q=>pk(q.name)===pk(p.name))){
+        const k=pk(p.name),pb=document.createElement('button');pb.style.marginLeft='8px';
+        const pt=()=>{const on=isPd(MS,k);pb.className='pb '+(on?'pd':'u');pb.textContent=on?'Paid':'Unpaid'};
+        pt();pb.onclick=()=>{setPd(MS,k,!isPd(MS,k));MS.un=true;pt();touch()};d.appendChild(pb);
+      }
     }
     (p.j||[]).forEach(j=>{
       const ub=document.createElement('button');ub.className='s';ub.style.marginLeft='8px';ub.textContent=`“${j.name}” আলাদা করুন`;
@@ -730,7 +735,7 @@ function run(){
     }
     list.appendChild(d);
   });
-  CUR={grand:+grand.toFixed(2),people:arr.map(p=>({name:p.name,t:+p.t.toFixed(2),txt:TXT[p.name]}))};
+  CUR={grand:+grand.toFixed(2),people:arr.map(p=>({name:p.name,t:+p.t.toFixed(2),txt:TXT[p.name],txd:TXD[p.name]}))};
   const aud=$('audit');aud.textContent='';
   let sumLists=0,flagsAll=[],drops=0;
   G.forEach(([g,label])=>{
@@ -757,6 +762,7 @@ function run(){
   $('all').textContent=pend.length?`সবার হিসাব কপি (⚠ ${pend.length}টা নাম নিশ্চিত বাকি)`:'সবার হিসাব কপি করুন';
   $('sum').textContent=arr.length?`মোট ${arr.length} জন, সর্বমোট: ${f(grand)}`:'চার তালিকায় লিখুন বা পেস্ট করুন';
   $('warn').textContent=[bad.length?`রেট ছাড়া লাইন (হিসাবে ধরা হয়নি): ${bad.join(' | ')}`:'',amb.length?`একাধিক নামের সাথে মিলেছে, সবচেয়ে বেশি এন্ট্রির সাথে ধরা হয়েছে (দেখে নিন): ${amb.join(', ')}`:''].filter(Boolean).join(' — ');
+  syncSavedView();
 }
 ['rate','noise'].forEach(k=>$(k).addEventListener('input',()=>{run();persist()}));
 ['gift','pp','sup','cash'].forEach(k=>$(k).addEventListener('input',run));
@@ -837,7 +843,7 @@ async function loadCloudSaves(){
 }
 function mk(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 function renderSaves(){
-  refreshX();showEdit();
+  refreshX();showEdit();SVL=null;
   const box=$('saves');box.textContent='';
   if(!SAVES.length){box.appendChild(mk('div','g','এখনও কোনো সেভ নেই।'));return}
   const vis=SHOWALL?SAVES:SAVES.slice(0,3);
@@ -858,9 +864,10 @@ function renderSaves(){
     dr.append(di,dbtn);d.appendChild(dr);
   }
   const L=mk('div','sl');
-  if(sv.people)sv.people.forEach(p=>{const r=mk('div','p');const n=mk('div','n');n.append(mk('span','',p.name),mk('span','t',f(p.t)));r.append(n,mk('pre','',p.txt.split('\n').slice(1,-1).join('\n')));L.appendChild(r)});
+  if(sv.people)sv.people.forEach(p=>L.appendChild(savedCard(sv,p)));
   else L.appendChild(mk('div','g','এই সেভে শুধু চারটা তালিকা আছে। “লোড” চাপলে হিসাব আবার আসবে।'));
-  d.appendChild(L);
+  const nt=mk('div','g','এই সেভের হিসাব নিচের তালিকাতেই আছে (সেখানে কপি, বিস্তারিত ও Paid বোতাম আছে)');
+  d.appendChild(nt);d.appendChild(L);SVL={sv,L,note:nt};syncSavedView();
   const dt=mk('details');dt.appendChild(mk('summary','','চার তালিকা দেখুন'));
   G.forEach(([g,label])=>{const t=(sv.cur&&sv.cur[g])||'';if(t.trim()){dt.appendChild(mk('div','n',label));dt.appendChild(mk('pre','',t))}});
   d.appendChild(dt);
@@ -931,6 +938,34 @@ $('edup').onclick=async()=>{
   msg('"'+sv.name+'" আপডেট হয়েছে'+(sv.un?' (ক্লাউডে পাঠানো বাকি, নেট এলে যাবে)':' ও ক্লাউডে সেভ হয়েছে')+(lost?' · '+lost+' জনের টাকা বদলেছে, তাই তাদের আবার Unpaid করা হয়েছে':''));
 };
 $('edcx').onclick=()=>{EDIT=null;$('sday').value=ymd(new Date());showEdit();msg('এডিট বাতিল করা হয়েছে')};
+/* ===== সেভ করা হিসাবের কার্ড ও মিল-যাচাই ===== */
+let SVL=null;
+const sameCur=(a,b)=>!!a&&['rate','noise','gift','pp','sup','cash'].every(k=>String(a[k]||'').trim()===String(b[k]||'').trim());
+function matchedSave(){
+  const e=SAVES.find(x=>x.id===EDIT&&x.people);if(e)return e;
+  const c=snap();return SAVES.find(x=>x.people&&x.people.length&&sameCur(x.cur,c))||null;
+}
+function syncSavedView(){
+  if(!SVL)return;
+  const m=EDIT===SVL.sv.id||sameCur(SVL.sv.cur,snap());
+  SVL.L.hidden=m;SVL.note.hidden=!m;
+}
+function savedCard(sv,p){
+  const r=mk('div','p'),n=mk('div','n'),k=pk(p.name);
+  n.append(mk('span','',p.name),mk('span','t',f(p.t)));
+  const pre=mk('pre',''),row=mk('div','');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:6px';
+  let open=false;
+  const body=()=>{const t=open?(p.txd||''):p.txt;return t?t.split('\n').slice(1,-1).join('\n'):'এই পুরোনো সেভে বিস্তারিত রাখা নেই, লোড করে আপডেট করলে আসবে'};
+  const bc=mk('button','','কপি'),bd=mk('button','s','বিস্তারিত'),bx=mk('button','s','বিস্তারিত কপি'),pb=mk('button','');
+  bx.hidden=true;
+  const cp=(b,get,lbl)=>{b.onclick=async()=>{try{await copyRich(get());b.textContent='কপি হয়েছে ✓'}catch(e){b.textContent='ব্যর্থ'}setTimeout(()=>b.textContent=lbl,1500)}};
+  cp(bc,()=>p.txt,'কপি');cp(bx,()=>p.txd,'বিস্তারিত কপি');
+  bd.onclick=()=>{open=!open;pre.textContent=body();bd.textContent=open?'সংক্ষিপ্ত':'বিস্তারিত';bx.hidden=!(open&&p.txd)};
+  const paint=()=>{const on=isPd(sv,k);pb.className='pb '+(on?'pd':'u');pb.textContent=on?'Paid':'Unpaid'};
+  pb.onclick=()=>{setPd(sv,k,!isPd(sv,k));sv.un=true;paint();touch()};
+  paint();pre.textContent=body();
+  row.append(bc,bd,bx,pb);r.append(n,pre,row);return r;
+}
 /* ===== Top Worker + Paid/Unpaid ===== */
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayOf=sv=>sv.day||ymd(new Date(sv.ts));
