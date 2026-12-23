@@ -270,7 +270,7 @@ body.loading #auth form{display:none}
 <div class="c"><label>মাস (ঐচ্ছিক, না দিলে সর্বশেষ দিন)</label><input type="month" id="p_pm">
 <label>নির্দিষ্ট তারিখ (ঐচ্ছিক, মুছলে পুরো মাস)</label><input type="date" id="p_pd">
 <label>নাম খুঁজুন</label><input id="p_pq" placeholder="যেমন Raju">
-<div class="row" id="p_pst" style="margin-top:8px"><button class="s on" data-s="all">সব</button><button class="s" data-s="unpaid">Unpaid</button><button class="s" data-s="paid">Paid</button></div>
+<div id="p_pst" style="margin-top:8px;display:flex;gap:8px"><button style="flex:1;margin:0" class="s on" data-s="all">সব</button><button style="flex:1;margin:0" class="s" data-s="unpaid">Unpaid</button><button style="flex:1;margin:0" class="s" data-s="paid">Paid</button></div>
 <button class="s w" id="p_prs">ফিল্টার মুছুন</button>
 <div class="g" id="p_psum" style="margin-top:8px"></div></div>
 <div id="p_pdup"></div><div id="p_plist"></div></div>
@@ -716,8 +716,8 @@ function run(){
       bd.onclick=()=>{open=!open;open?OPENP.add(p.name):OPENP.delete(p.name);paint()};
       bc.onclick=async()=>{try{await copyRich(TXD[p.name]);bc.textContent='কপি হয়েছে ✓'}catch(e){bc.textContent='ব্যর্থ'}setTimeout(()=>bc.textContent='বিস্তারিত কপি',1500)};
       d.append(bd,bc);
-      if(MS&&(MS.people||[]).some(q=>pk(q.name)===pk(p.name))){
-        const k=pk(p.name),pb=document.createElement('button');pb.style.marginLeft='8px';
+      if(MS&&(MS.people||[]).some(q=>pkey(q.name)===pkey(p.name))){
+        const k=pkey(p.name),pb=document.createElement('button');pb.style.marginLeft='8px';
         const pt=()=>{const on=isPd(MS,k);pb.className='pb '+(on?'pd':'u');pb.textContent=on?'Paid':'Unpaid'};
         pt();pb.onclick=()=>{setPd(MS,k,!isPd(MS,k));MS.un=true;pt();touch()};d.appendChild(pb);
       }
@@ -874,7 +874,7 @@ function renderSaves(){
   const r=mk('div','row');
   const o=mk('button','','লোড'),c=mk('button','s','কপি'),x=mk('button','d','মুছুন');
   let aL=0,aD=0;
-  o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);EDIT=sv.id;$('sday').value=dayOf(sv);$('sname').value='';showEdit();run();persist();msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
+  o.onclick=()=>{if(!aL){aL=1;o.textContent='নিশ্চিত?';setTimeout(()=>{aL=0;o.textContent='লোড'},3000);return}apply(sv.cur);EDIT=sv.id;$('sday').value=dayOf(sv);$('sname').value='';showEdit();run();persist();$('edit').scrollIntoView({behavior:'smooth',block:'start'});msg('“'+sv.name+'” লোড হয়েছে');aL=0;o.textContent='লোড'};
   c.onclick=async()=>{const t=sv.people?sv.people.map(p=>p.txt).join('\n\n'):G.map(([g,l])=>l+'\n'+((sv.cur&&sv.cur[g])||'')).join('\n\n');try{await copyRich(t);c.textContent='কপি হয়েছে ✓'}catch(e){c.textContent='ব্যর্থ'}setTimeout(()=>c.textContent='কপি',1500)};
   x.onclick=async()=>{if(!aD){aD=1;x.textContent='নিশ্চিত?';setTimeout(()=>{aD=0;x.textContent='মুছুন'},3000);return}
     SAVES=SAVES.filter(z=>z!==sv);OPEN=null;if(DB){try{await DB.collection(SCOL()).doc(sv.id).delete()}catch(e){}}lsSaves();renderSaves()};
@@ -891,7 +891,7 @@ $('sv').onclick=async()=>{
   const day=$('sday').value||ymd(new Date());const nm=$('sname').value.trim()||dshow(day);
   const sv={id:'s_'+Date.now(),name:nm,day,ts:Date.now(),cur:snap(),people:CUR.people,grand:CUR.grand,un:true};
   SAVES.unshift(sv);$('sname').value='';OPEN=sv.id;
-  lsSaves();renderSaves();persist();
+  lsSaves();renderSaves();persist();run();
   await syncUn();lsSaves();renderSaves();
   msg(sv.un?'“'+nm+'” ফোনে সেভ হয়েছে (ক্লাউডে যায়নি)':'“'+nm+'” সেভ হয়েছে ✓ (ক্লাউডে)');
 };
@@ -933,7 +933,7 @@ $('edup').onclick=async()=>{
   const old=new Map((sv.people||[]).map(p=>[pk(p.name),p.t])),keep=[];let lost=0;
   CUR.people.forEach(p=>{const k=pk(p.name);if(isPd(sv,k)){if(old.get(k)===p.t)keep.push(k);else lost++}});
   sv.cur=snap();sv.people=CUR.people;sv.grand=CUR.grand;sv.paid=keep;sv.upd=Date.now();sv.un=true;
-  EDIT=null;$('sday').value=ymd(new Date());lsSaves();renderSaves();persist();
+  EDIT=null;$('sday').value=ymd(new Date());lsSaves();renderSaves();persist();run();
   await syncUn();lsSaves();renderSaves();
   msg('"'+sv.name+'" আপডেট হয়েছে'+(sv.un?' (ক্লাউডে পাঠানো বাকি, নেট এলে যাবে)':' ও ক্লাউডে সেভ হয়েছে')+(lost?' · '+lost+' জনের টাকা বদলেছে, তাই তাদের আবার Unpaid করা হয়েছে':''));
 };
@@ -970,6 +970,7 @@ function savedCard(sv,p){
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayOf=sv=>sv.day||ymd(new Date(sv.ts));
 const pk=n=>String(n).trim().toLowerCase();
+const pkey=pk;
 const dshow=d=>d.split('-').reverse().join('-');
 const isPd=(sv,k)=>!!sv.paid&&sv.paid.includes(k);
 const setPd=(sv,k,on)=>{const a=(sv.paid||[]).filter(x=>x!==k);if(on)a.push(k);sv.paid=a};
